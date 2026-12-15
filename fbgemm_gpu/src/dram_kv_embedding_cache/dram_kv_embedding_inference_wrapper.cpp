@@ -261,6 +261,8 @@ std::pair<int64_t, int64_t> separate_row_sizes(
 
 constexpr int64_t kCudaRowAlignment = 16;
 constexpr int64_t kHbmCacheAssoc = 32;
+// Device bytes of a cache slot besides its row: its tag and LRU stamp.
+constexpr int64_t kHbmCacheTagAndLruBytes = 2 * sizeof(int64_t);
 // Keys probed per step by cache maintenance (invalidation), so its device
 // scratch, about 320 bytes per key, stays bounded however many keys a write
 // or a snapshot names.
@@ -3050,8 +3052,22 @@ int64_t DramKVEmbeddingInferenceWrapper::hbm_cache_footprint_bytes() const {
   }
   const auto slots =
       std::max<int64_t>(rows / kHbmCacheAssoc, 1) * kHbmCacheAssoc;
-  constexpr int64_t kTagAndLruBytes = 2 * sizeof(int64_t);
-  return slots * (get_cuda_row_bytes() + kTagAndLruBytes);
+  return slots * (get_cuda_row_bytes() + kHbmCacheTagAndLruBytes);
+}
+
+int64_t DramKVEmbeddingInferenceWrapper::hbm_cache_rows_for_bytes(
+    int64_t bytes,
+    int64_t cuda_row_bytes) {
+  TORCH_CHECK(
+      bytes >= 0 && cuda_row_bytes > 0,
+      "HBM row cache of ",
+      bytes,
+      " bytes of ",
+      cuda_row_bytes,
+      "-byte rows");
+  const auto set_bytes =
+      kHbmCacheAssoc * (cuda_row_bytes + kHbmCacheTagAndLruBytes);
+  return bytes / set_bytes * kHbmCacheAssoc;
 }
 
 void DramKVEmbeddingInferenceWrapper::allocate_hbm_cache(

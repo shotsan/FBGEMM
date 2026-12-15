@@ -191,6 +191,12 @@ class DramKVEmbeddingInferenceWrapper : public torch::jit::CustomClassHolder {
   void set_hbm_cache_rows(int64_t rows);
   // Device bytes of the HBM row cache; zero when off.
   int64_t hbm_cache_footprint_bytes() const;
+  // The most rows, in whole sets, of an HBM row cache of cuda_row_bytes-byte
+  // rows whose hbm_cache_footprint_bytes fits in `bytes`; zero when not one
+  // set fits.
+  static int64_t hbm_cache_rows_for_bytes(
+      int64_t bytes,
+      int64_t cuda_row_bytes);
   // Allocates the HBM row cache on device at load. It is then the only cache
   // of this KV table: lookups on any other device fail.
   void allocate_hbm_cache(const c10::Device& device);
